@@ -17,6 +17,15 @@ The project focuses on providing a practical and organized way to understand the
 - **Custom Settings:** Configure fuel consumption, fuel prices, and operational cost parameters.
 - **Local Database:** Store financial records using SQLite.
 
+## Privacy, storage and backups
+
+- The SQLite database is stored locally in `%LOCALAPPDATA%\DriverFinanceAssistance\data\uber_finance.db` on Windows.
+- The database is not encrypted by the application. Anyone who can access the same Windows account and its files may be able to read the financial records.
+- Use a password or PIN for your Windows account, keep Windows updated, and do not share the database file publicly.
+- Close the application before manually copying the database to a backup location. Keep backups in a private, access-controlled location.
+- Do not commit database files, generated reports containing personal information, or executable builds to the repository.
+- The application does not implement cloud synchronization or account-based access control.
+
 ## Technologies
 
 | Technology | Purpose |
