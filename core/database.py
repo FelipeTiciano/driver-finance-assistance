@@ -171,7 +171,14 @@ def save_daily_record(
     maintenance_cost = km_driven * maintenance_per_km
     wear_cost = km_driven * wear_per_km
 
-    net_income = gross_income - fuel_cost - other_expenses
+    # Lucro líquido considerando todos os custos operacionais
+    net_income = (
+        gross_income
+        - fuel_cost
+        - maintenance_cost
+        - wear_cost
+        - other_expenses
+    )
 
     with get_connection() as connection:
         connection.execute("""
