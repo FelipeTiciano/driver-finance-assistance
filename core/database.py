@@ -1,27 +1,87 @@
 
 import sqlite3
+import sys
+import shutil
+import os
+
 from pathlib import Path
 from datetime import datetime, timedelta
 
 
 # CONFIGURAÇÃO DO BANCO
 
-BASE_DIR = Path(__file__).resolve().parent.parent
-DATA_DIR = BASE_DIR / "data"
-DATA_DIR.mkdir(exist_ok=True)
+APP_NAME = "DriverFinanceAssistance"
+
+LOCAL_APP_DATA = Path(
+    os.environ.get(
+        "LOCALAPPDATA",
+        str(Path.home() / "AppData" / "Local")
+    )
+)
+
+DATA_DIR = LOCAL_APP_DATA / APP_NAME / "data"
+DATA_DIR.mkdir(parents=True, exist_ok=True)
 
 DB_PATH = DATA_DIR / "uber_finance.db"
+
+
+# MIGRAÇÃO DO BANCO ANTIGO
+
+def migrate_legacy_database():
+
+    if DB_PATH.exists():
+        return
+
+    candidates = []
+
+    if getattr(sys, "frozen", False):
+
+        executable_dir = Path(sys.executable).resolve().parent
+        bundle_dir = Path(__file__).resolve().parent.parent
+
+        candidates.append(
+            executable_dir / "data" / "uber_finance.db"
+        )
+
+        candidates.append(
+            bundle_dir / "data" / "uber_finance.db"
+        )
+
+    else:
+
+        project_dir = Path(__file__).resolve().parent.parent
+
+        candidates.append(
+            project_dir / "data" / "uber_finance.db"
+        )
+
+    for legacy_path in candidates:
+
+        if legacy_path.exists():
+
+            shutil.copy2(
+                legacy_path,
+                DB_PATH
+            )
+
+            break
+
+
+migrate_legacy_database()
 
 
 def get_connection():
     return sqlite3.connect(DB_PATH)
 
 
+# INICIALIZAÇÃO DO BANCO
+
 def initialize_database():
 
     with get_connection() as connection:
 
         # Configurações gerais
+
         connection.execute("""
             CREATE TABLE IF NOT EXISTS settings (
                 id INTEGER PRIMARY KEY CHECK (id = 1),
@@ -39,6 +99,7 @@ def initialize_database():
         """)
 
         # Diárias antigas
+
         connection.execute("""
             CREATE TABLE IF NOT EXISTS daily_records (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -61,6 +122,7 @@ def initialize_database():
         """)
 
         # Migração de bancos antigos
+
         columns = {
             row[1]
             for row in connection.execute(
@@ -84,6 +146,7 @@ def initialize_database():
                 )
 
         # Tabela de turnos individuais
+
         connection.execute("""
             CREATE TABLE IF NOT EXISTS work_sessions (
                 id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -171,7 +234,6 @@ def save_daily_record(
     maintenance_cost = km_driven * maintenance_per_km
     wear_cost = km_driven * wear_per_km
 
-    # Lucro líquido considerando todos os custos operacionais
     net_income = (
         gross_income
         - fuel_cost
@@ -258,6 +320,7 @@ def save_work_session(
     end = datetime.strptime(end_time, "%H:%M")
 
     # Permite turnos que terminam depois da meia-noite
+
     if end <= start:
         end += timedelta(days=1)
 
