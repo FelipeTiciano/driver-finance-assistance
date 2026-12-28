@@ -53,10 +53,13 @@ class TestCalculateDailyResult:
         assert result["gross_income"] == 200
         assert result["liters_used"] == pytest.approx(10)
         assert result["fuel_cost"] == pytest.approx(60)
+        assert result["maintenance_cost"] == 0
+        assert result["wear_cost"] == 0
         assert result["other_expenses"] == 20
         assert result["total_expenses"] == pytest.approx(80)
         assert result["net_income"] == pytest.approx(120)
         assert result["cost_per_km"] == pytest.approx(0.60)
+        assert result["total_cost_per_km"] == pytest.approx(0.80)
         assert result["income_per_km"] == pytest.approx(1.20)
 
     def test_daily_result_with_loss(self):
@@ -79,7 +82,41 @@ class TestCalculateDailyResult:
         )
 
         assert result["cost_per_km"] == 0
+        assert result["total_cost_per_km"] == 0
         assert result["income_per_km"] == 0
+
+    def test_maintenance_and_wear_calculation(self):
+        result = calculate_daily_result(
+            gross_income=200,
+            km_driven=100,
+            consumption=10,
+            fuel_price=6,
+            other_expenses=20,
+            maintenance_per_km=0.10,
+            wear_per_km=0.05
+        )
+
+        assert result["fuel_cost"] == pytest.approx(60)
+        assert result["maintenance_cost"] == pytest.approx(10)
+        assert result["wear_cost"] == pytest.approx(5)
+        assert result["total_expenses"] == pytest.approx(95)
+        assert result["net_income"] == pytest.approx(105)
+        assert result["total_cost_per_km"] == pytest.approx(0.95)
+        assert result["income_per_km"] == pytest.approx(1.05)
+
+    def test_maintenance_and_wear_with_zero_distance(self):
+        result = calculate_daily_result(
+            gross_income=100,
+            km_driven=0,
+            consumption=10,
+            fuel_price=6,
+            maintenance_per_km=0.10,
+            wear_per_km=0.05
+        )
+
+        assert result["maintenance_cost"] == 0
+        assert result["wear_cost"] == 0
+        assert result["total_cost_per_km"] == 0
 
     @pytest.mark.parametrize(
         "gross_income, other_expenses",
@@ -97,4 +134,23 @@ class TestCalculateDailyResult:
                 consumption=10,
                 fuel_price=6,
                 other_expenses=other_expenses
+            )
+
+    @pytest.mark.parametrize(
+        "maintenance, wear",
+        [
+            (-0.10, 0),
+            (0, -0.05),
+            (-0.10, -0.05),
+        ]
+    )
+    def test_invalid_operational_costs(self, maintenance, wear):
+        with pytest.raises(ValueError):
+            calculate_daily_result(
+                gross_income=200,
+                km_driven=100,
+                consumption=10,
+                fuel_price=6,
+                maintenance_per_km=maintenance,
+                wear_per_km=wear
             )
