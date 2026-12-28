@@ -13,12 +13,28 @@ from core.database import get_work_sessions, delete_work_session
 class HistoryScreen(ctk.CTkFrame):
 
     def __init__(self, master):
-        super().__init__(master, fg_color="#10141D")
+        super().__init__(
+            master,
+            fg_color="#10141D"
+        )
 
         self.start_date = None
         self.end_date = None
 
         self.create_interface()
+
+    def format_currency(self, value):
+
+        formatted = f"{value:,.2f}"
+
+        formatted = (
+            formatted
+            .replace(",", "X")
+            .replace(".", ",")
+            .replace("X", ".")
+        )
+
+        return f"R$ {formatted}"
 
     def create_interface(self):
 
@@ -27,15 +43,24 @@ class HistoryScreen(ctk.CTkFrame):
             text="Histórico de trabalho",
             font=("Segoe UI", 26, "bold"),
             text_color="white"
-        ).pack(anchor="w", padx=30, pady=(30, 5))
+        ).pack(
+            anchor="w",
+            padx=30,
+            pady=(30, 5)
+        )
 
         ctk.CTkLabel(
             self,
             text="Consulte seus turnos e resultados por dia.",
             text_color="#8993A4"
-        ).pack(anchor="w", padx=30, pady=(0, 20))
+        ).pack(
+            anchor="w",
+            padx=30,
+            pady=(0, 20)
+        )
 
         # Área de filtros
+
         filter_frame = ctk.CTkFrame(
             self,
             fg_color="#1A2230",
@@ -52,6 +77,7 @@ class HistoryScreen(ctk.CTkFrame):
         first_day = today.replace(day=1)
 
         # Data inicial
+
         ctk.CTkLabel(
             filter_frame,
             text="Data inicial",
@@ -86,6 +112,7 @@ class HistoryScreen(ctk.CTkFrame):
         )
 
         # Data final
+
         ctk.CTkLabel(
             filter_frame,
             text="Data final",
@@ -120,6 +147,7 @@ class HistoryScreen(ctk.CTkFrame):
         )
 
         # Botão filtrar
+
         ctk.CTkButton(
             filter_frame,
             text="Filtrar",
@@ -136,6 +164,7 @@ class HistoryScreen(ctk.CTkFrame):
         )
 
         # Botão limpar
+
         ctk.CTkButton(
             filter_frame,
             text="Limpar filtro",
@@ -152,6 +181,7 @@ class HistoryScreen(ctk.CTkFrame):
         )
 
         # Indicador do período
+
         self.filter_label = ctk.CTkLabel(
             self,
             text="Exibindo todos os turnos",
@@ -166,6 +196,7 @@ class HistoryScreen(ctk.CTkFrame):
         )
 
         # Área de registros
+
         self.container = ctk.CTkScrollableFrame(
             self,
             fg_color="#1A2230",
@@ -224,6 +255,7 @@ class HistoryScreen(ctk.CTkFrame):
         records = get_work_sessions()
 
         # Aplica o período selecionado
+
         if self.start_date and self.end_date:
 
             records = [
@@ -242,12 +274,14 @@ class HistoryScreen(ctk.CTkFrame):
             return
 
         # Agrupa os turnos pela data
+
         days = defaultdict(list)
 
         for record in records:
             days[record[1]].append(record)
 
-        # Organiza as datas da mais recente para a mais antiga
+        # Datas mais recentes primeiro
+
         for daily_date in sorted(days.keys(), reverse=True):
 
             sessions = days[daily_date]
@@ -257,9 +291,22 @@ class HistoryScreen(ctk.CTkFrame):
             total_km = sum(r[6] for r in sessions)
             total_profit = sum(r[15] for r in sessions)
 
+            total_fuel = sum(r[11] for r in sessions)
+            total_maintenance = sum(r[12] for r in sessions)
+            total_wear = sum(r[13] for r in sessions)
+            total_other = sum(r[14] for r in sessions)
+
+            total_expenses = (
+                total_fuel
+                + total_maintenance
+                + total_wear
+                + total_other
+            )
+
             try:
                 display_date = datetime.strptime(
-                    daily_date, "%Y-%m-%d"
+                    daily_date,
+                    "%Y-%m-%d"
                 ).strftime("%d/%m/%Y")
 
             except ValueError:
@@ -276,6 +323,8 @@ class HistoryScreen(ctk.CTkFrame):
                 padx=10,
                 pady=10
             )
+
+            # Cabeçalho do dia
 
             header = ctk.CTkFrame(
                 day_card,
@@ -301,24 +350,90 @@ class HistoryScreen(ctk.CTkFrame):
                 text_color="#8993A4"
             ).pack(side="right")
 
-            summary = (
-                f"Faturamento: R$ {total_income:.2f}    |    "
-                f"Lucro estimado: R$ {total_profit:.2f}\n"
-                f"Horas: {total_hours:.2f} h    |    "
-                f"Quilômetros: {total_km:.1f} km"
+            # Resumo financeiro diário
+
+            summary_frame = ctk.CTkFrame(
+                day_card,
+                fg_color="#263448",
+                corner_radius=8
+            )
+
+            summary_frame.pack(
+                fill="x",
+                padx=15,
+                pady=(8, 12)
+            )
+
+            summary_frame.grid_columnconfigure(
+                (0, 1),
+                weight=1
+            )
+
+            summary_items = [
+                ("Faturamento bruto", total_income),
+                ("Custos totais", total_expenses),
+                ("Lucro líquido", total_profit)
+            ]
+
+            for index, (title, value) in enumerate(summary_items):
+
+                column = index % 2
+                row = index // 2
+
+                value_color = (
+                    "#35D07F"
+                    if title == "Lucro líquido" and value >= 0
+                    else "#E05B5B"
+                    if title == "Lucro líquido"
+                    else "#FFFFFF"
+                )
+
+                item = ctk.CTkFrame(
+                    summary_frame,
+                    fg_color="transparent"
+                )
+
+                item.grid(
+                    row=row,
+                    column=column,
+                    sticky="w",
+                    padx=15,
+                    pady=8
+                )
+
+                ctk.CTkLabel(
+                    item,
+                    text=title,
+                    text_color="#8993A4",
+                    font=("Segoe UI", 10)
+                ).pack(anchor="w")
+
+                ctk.CTkLabel(
+                    item,
+                    text=self.format_currency(value),
+                    text_color=value_color,
+                    font=("Segoe UI", 15, "bold")
+                ).pack(anchor="w")
+
+            # Informações de trabalho
+
+            work_summary = (
+                f"Horas trabalhadas: {total_hours:.2f} h"
+                f"    |    Distância: {total_km:.1f} km"
             )
 
             ctk.CTkLabel(
                 day_card,
-                text=summary,
-                justify="left",
-                font=("Segoe UI", 13, "bold"),
-                text_color="white"
+                text=work_summary,
+                text_color="#D0D5DD",
+                font=("Segoe UI", 12)
             ).pack(
                 anchor="w",
                 padx=18,
-                pady=(5, 12)
+                pady=(0, 12)
             )
+
+            # Detalhamento dos turnos
 
             for record in sessions:
                 self.create_session_card(day_card, record)
@@ -339,6 +454,23 @@ class HistoryScreen(ctk.CTkFrame):
         wear = record[13]
         expenses = record[14]
         net_income = record[15]
+
+        total_expenses = (
+            fuel_cost
+            + maintenance
+            + wear
+            + expenses
+        )
+
+        net_per_hour = (
+            net_income / hours
+            if hours > 0 else 0
+        )
+
+        net_per_km = (
+            net_income / km
+            if km > 0 else 0
+        )
 
         card = ctk.CTkFrame(
             parent,
@@ -375,8 +507,8 @@ class HistoryScreen(ctk.CTkFrame):
         ctk.CTkLabel(
             info,
             text=(
-                f"Faturamento: R$ {income:.2f} | "
-                f"{hours:.2f} horas | {km:.1f} km"
+                f"Faturamento bruto: {self.format_currency(income)}"
+                f" | {hours:.2f} horas | {km:.1f} km"
             ),
             text_color="#D0D5DD"
         ).pack(anchor="w", pady=3)
@@ -386,7 +518,7 @@ class HistoryScreen(ctk.CTkFrame):
             text=(
                 f"{fuel_type} | {liters:.2f} litros | "
                 f"{consumption:.2f} km/L | "
-                f"Combustível: R$ {fuel_cost:.2f}"
+                f"Combustível: {self.format_currency(fuel_cost)}"
             ),
             text_color="#D0D5DD"
         ).pack(anchor="w", pady=3)
@@ -394,19 +526,38 @@ class HistoryScreen(ctk.CTkFrame):
         ctk.CTkLabel(
             info,
             text=(
-                f"Manutenção: R$ {maintenance:.2f} | "
-                f"Desgaste: R$ {wear:.2f} | "
-                f"Outras despesas: R$ {expenses:.2f}"
+                f"Manutenção: {self.format_currency(maintenance)} | "
+                f"Desgaste: {self.format_currency(wear)} | "
+                f"Outras despesas: {self.format_currency(expenses)}"
             ),
             text_color="#8993A4"
         ).pack(anchor="w", pady=3)
 
         ctk.CTkLabel(
             info,
-            text=f"Lucro estimado: R$ {net_income:.2f}",
+            text=(
+                f"Custos totais: {self.format_currency(total_expenses)}"
+            ),
+            text_color="#F0B44D",
+            font=("Segoe UI", 12, "bold")
+        ).pack(anchor="w", pady=3)
+
+        profit_color = (
+            "#35D07F"
+            if net_income >= 0
+            else "#E05B5B"
+        )
+
+        ctk.CTkLabel(
+            info,
+            text=(
+                f"Lucro líquido: {self.format_currency(net_income)}"
+                f" | Lucro/hora: {self.format_currency(net_per_hour)}"
+                f" | Lucro/KM: {self.format_currency(net_per_km)}"
+            ),
             font=("Segoe UI", 13, "bold"),
-            text_color="#35D07F"
-        ).pack(anchor="w")
+            text_color=profit_color
+        ).pack(anchor="w", pady=(3, 0))
 
         ctk.CTkButton(
             card,
@@ -415,7 +566,10 @@ class HistoryScreen(ctk.CTkFrame):
             fg_color="#B83232",
             hover_color="#8F2525",
             command=lambda rid=session_id: self.delete_record(rid)
-        ).pack(side="right", padx=12)
+        ).pack(
+            side="right",
+            padx=12
+        )
 
     def delete_record(self, session_id):
 

@@ -44,17 +44,24 @@ class Dashboard(ctk.CTkFrame):
             "profit": "#2878C7"
         }
 
-    def create_card(self, parent, title, value, column, row,
-                    color=None):
+    def format_currency(self, value):
+        return f"R$ {value:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
+
+    def create_card(
+        self,
+        parent,
+        title,
+        value,
+        column,
+        row,
+        color=None
+    ):
 
         colors = self.get_colors()
 
         card = ctk.CTkFrame(
             parent,
-            fg_color=(
-                "#FFFFFF",
-                "#1A2230"
-            ),
+            fg_color=("#FFFFFF", "#1A2230"),
             corner_radius=12
         )
 
@@ -71,14 +78,22 @@ class Dashboard(ctk.CTkFrame):
             text=title.upper(),
             font=("Segoe UI", 11, "bold"),
             text_color=colors["secondary"]
-        ).pack(anchor="w", padx=18, pady=(17, 7))
+        ).pack(
+            anchor="w",
+            padx=18,
+            pady=(17, 7)
+        )
 
         ctk.CTkLabel(
             card,
             text=value,
             font=("Segoe UI", 22, "bold"),
             text_color=color or colors["text"]
-        ).pack(anchor="w", padx=18, pady=(0, 17))
+        ).pack(
+            anchor="w",
+            padx=18,
+            pady=(0, 17)
+        )
 
     def filter_records(self, records):
 
@@ -113,7 +128,6 @@ class Dashboard(ctk.CTkFrame):
 
         colors = self.get_colors()
 
-        # Agrupa os valores de todos os turnos por dia
         daily_data = defaultdict(
             lambda: {
                 "income": 0,
@@ -128,7 +142,6 @@ class Dashboard(ctk.CTkFrame):
             daily_data[session_date]["income"] += record[5]
             daily_data[session_date]["profit"] += record[15]
 
-        # Ordena cronologicamente
         dates = sorted(daily_data.keys())
 
         labels = [
@@ -146,7 +159,6 @@ class Dashboard(ctk.CTkFrame):
             for day in dates
         ]
 
-        # Cria a figura
         figure = Figure(
             figsize=(9, 3.2),
             dpi=100,
@@ -154,7 +166,6 @@ class Dashboard(ctk.CTkFrame):
         )
 
         axis = figure.add_subplot(111)
-
         axis.set_facecolor(colors["background"])
 
         axis.plot(
@@ -219,13 +230,10 @@ class Dashboard(ctk.CTkFrame):
             fontsize=9
         )
 
-        # Evita excesso de datas no eixo horizontal
         if len(labels) > 12:
             step = max(1, len(labels) // 10)
 
-            for index, label in enumerate(
-                axis.get_xticklabels()
-            ):
+            for index, label in enumerate(axis.get_xticklabels()):
                 label.set_visible(index % step == 0)
 
         figure.tight_layout(pad=2)
@@ -256,9 +264,12 @@ class Dashboard(ctk.CTkFrame):
             text="Visão geral",
             font=("Segoe UI", 27, "bold"),
             text_color=colors["text"]
-        ).pack(anchor="w", padx=30, pady=(30, 5))
+        ).pack(
+            anchor="w",
+            padx=30,
+            pady=(30, 5)
+        )
 
-        # Filtros de período
         self.period_selector = ctk.CTkSegmentedButton(
             self,
             values=[
@@ -280,7 +291,6 @@ class Dashboard(ctk.CTkFrame):
 
         self.period_selector.set(self.period)
 
-        # Busca e filtragem dos registros
         all_records = get_work_sessions()
         records = self.filter_records(all_records)
 
@@ -291,37 +301,52 @@ class Dashboard(ctk.CTkFrame):
                 text="Nenhum turno registrado neste período.",
                 text_color=colors["secondary"],
                 font=("Segoe UI", 14)
-            ).pack(anchor="w", padx=30, pady=25)
+            ).pack(
+                anchor="w",
+                padx=30,
+                pady=25
+            )
 
             ctk.CTkLabel(
                 self,
                 text=SIGNATURE,
                 font=("Segoe UI", 10),
                 text_color=colors["secondary"]
-            ).pack(side="bottom", pady=10)
+            ).pack(
+                side="bottom",
+                pady=10
+            )
 
             return
 
-        # Consolidação dos turnos
+        # Consolidação financeira
+
         income = sum(r[5] for r in records)
         km = sum(r[6] for r in records)
         hours = sum(r[4] for r in records)
+
         liters = sum(r[10] for r in records)
         fuel = sum(r[11] for r in records)
         maintenance = sum(r[12] for r in records)
         wear = sum(r[13] for r in records)
         expenses = sum(r[14] for r in records)
 
-        operational = income - fuel - expenses
-        real_profit = sum(r[15] for r in records)
-
-        income_per_hour = income / hours if hours else 0
-        income_per_km = income / km if km else 0
-
-        cost_per_km = (
-            (fuel + maintenance + wear + expenses) / km
-            if km else 0
+        total_expenses = (
+            fuel
+            + maintenance
+            + wear
+            + expenses
         )
+
+        net_profit = sum(r[15] for r in records)
+
+        gross_per_hour = income / hours if hours else 0
+        net_per_hour = net_profit / hours if hours else 0
+
+        gross_per_km = income / km if km else 0
+        net_per_km = net_profit / km if km else 0
+
+        cost_per_km = total_expenses / km if km else 0
 
         average_consumption = km / liters if liters else 0
 
@@ -335,65 +360,97 @@ class Dashboard(ctk.CTkFrame):
             ),
             font=("Segoe UI", 13),
             text_color=colors["secondary"]
-        ).pack(anchor="w", padx=30, pady=(5, 15))
+        ).pack(
+            anchor="w",
+            padx=30,
+            pady=(5, 15)
+        )
 
         # Indicadores financeiros
+
         cards = ctk.CTkFrame(
             self,
             fg_color="transparent"
         )
 
-        cards.pack(fill="x", padx=22)
+        cards.pack(
+            fill="x",
+            padx=22
+        )
 
         for column in range(3):
             cards.grid_columnconfigure(column, weight=1)
 
         self.create_card(
-            cards, "Faturamento bruto",
-            f"R$ {income:,.2f}", 0, 0, "#35D07F"
+            cards,
+            "Faturamento bruto",
+            self.format_currency(income),
+            0, 0,
+            "#35D07F"
         )
 
         self.create_card(
-            cards, "Combustível",
-            f"R$ {fuel:,.2f}", 1, 0, "#F0B44D"
+            cards,
+            "Combustível",
+            self.format_currency(fuel),
+            1, 0,
+            "#F0B44D"
         )
 
         self.create_card(
-            cards, "Resultado operacional",
-            f"R$ {operational:,.2f}", 2, 0, "#35D07F"
+            cards,
+            "Lucro líquido",
+            self.format_currency(net_profit),
+            2, 0,
+            "#35D07F" if net_profit >= 0 else "#E05B5B"
         )
 
         self.create_card(
-            cards, "Lucro estimado",
-            f"R$ {real_profit:,.2f}", 0, 1, "#35D07F"
+            cards,
+            "Quilômetros rodados",
+            f"{km:,.1f} km",
+            0, 1
         )
 
         self.create_card(
-            cards, "Quilômetros rodados",
-            f"{km:,.1f} km", 1, 1
+            cards,
+            "Horas trabalhadas",
+            f"{hours:,.1f} h",
+            1, 1
         )
 
         self.create_card(
-            cards, "Horas trabalhadas",
-            f"{hours:,.1f} h", 2, 1
+            cards,
+            "Custo por KM",
+            self.format_currency(cost_per_km),
+            2, 1
         )
 
         self.create_card(
-            cards, "Ganho bruto por hora",
-            f"R$ {income_per_hour:,.2f}", 0, 2
+            cards,
+            "Faturamento por hora",
+            self.format_currency(gross_per_hour),
+            0, 2
         )
 
         self.create_card(
-            cards, "Faturamento por KM",
-            f"R$ {income_per_km:,.2f}", 1, 2
+            cards,
+            "Lucro líquido por hora",
+            self.format_currency(net_per_hour),
+            1, 2,
+            "#35D07F" if net_per_hour >= 0 else "#E05B5B"
         )
 
         self.create_card(
-            cards, "Custo por KM",
-            f"R$ {cost_per_km:,.2f}", 2, 2
+            cards,
+            "Lucro líquido por KM",
+            self.format_currency(net_per_km),
+            2, 2,
+            "#35D07F" if net_per_km >= 0 else "#E05B5B"
         )
 
         # Gráfico financeiro
+
         chart_container = ctk.CTkFrame(
             self,
             fg_color=colors["background"],
@@ -413,6 +470,7 @@ class Dashboard(ctk.CTkFrame):
         )
 
         # Detalhamento dos custos
+
         details = ctk.CTkFrame(
             self,
             fg_color=("#FFFFFF", "#1A2230"),
@@ -427,17 +485,23 @@ class Dashboard(ctk.CTkFrame):
 
         ctk.CTkLabel(
             details,
-            text="DETALHAMENTO",
+            text="DETALHAMENTO DOS CUSTOS",
             font=("Segoe UI", 12, "bold"),
             text_color=colors["secondary"]
-        ).pack(anchor="w", padx=20, pady=(15, 8))
+        ).pack(
+            anchor="w",
+            padx=20,
+            pady=(15, 8)
+        )
 
         details_text = (
+            f"Combustível: {self.format_currency(fuel)}\n"
+            f"Manutenção provisionada: {self.format_currency(maintenance)}\n"
+            f"Desgaste provisionado: {self.format_currency(wear)}\n"
+            f"Outras despesas: {self.format_currency(expenses)}\n"
+            f"Total de custos: {self.format_currency(total_expenses)}\n\n"
             f"Combustível consumido: {liters:.2f} litros\n"
-            f"Consumo médio calculado: {average_consumption:.2f} km/L\n"
-            f"Manutenção provisionada: R$ {maintenance:.2f}\n"
-            f"Desgaste provisionado: R$ {wear:.2f}\n"
-            f"Outras despesas: R$ {expenses:.2f}"
+            f"Consumo médio calculado: {average_consumption:.2f} km/L"
         )
 
         ctk.CTkLabel(
@@ -446,12 +510,17 @@ class Dashboard(ctk.CTkFrame):
             justify="left",
             text_color=colors["text"],
             font=("Segoe UI", 13)
-        ).pack(anchor="w", padx=20, pady=(0, 15))
+        ).pack(
+            anchor="w",
+            padx=20,
+            pady=(0, 15)
+        )
 
-        # Assinatura
         ctk.CTkLabel(
             self,
             text=SIGNATURE,
             font=("Segoe UI", 10),
             text_color=colors["secondary"]
-        ).pack(pady=(0, 8))
+        ).pack(
+            pady=(0, 8)
+        )
